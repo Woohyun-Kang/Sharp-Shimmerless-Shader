@@ -18,6 +18,7 @@
 #pragma parameter GRID_RATIO_X "Gridline Thickness (Vertical)" 0.3 0.0 1.00 0.01
 #pragma parameter GRID_OPACITY_Y "Gridline Opacity (Horizontal)" 0.3 0.0 1.0 0.01
 #pragma parameter GRID_OPACITY_X "Gridline Opacity (Vertical)" 0.3 0.0 1.0 0.01
+#pragma parameter GAMMA "Gamma" 2.2 1.0 2.5 0.1
 
 #if defined(VERTEX)
 
@@ -101,13 +102,17 @@ uniform COMPAT_PRECISION float GRID_RATIO_X;
 uniform COMPAT_PRECISION float GRID_RATIO_Y;
 uniform COMPAT_PRECISION float GRID_OPACITY_X;
 uniform COMPAT_PRECISION float GRID_OPACITY_Y;
+uniform COMPAT_PRECISION float GAMMA;
 #else
 #define CURVATURE 0.1
 #define GRID_RATIO_X 0.3
 #define GRID_RATIO_Y 0.3
 #define GRID_OPACITY_X 0.3
 #define GRID_OPACITY_Y 0.3
+#define GAMMA 2.2
 #endif
+
+#define INV_GAMMA (1.0 / GAMMA)
 
 void main()
 {
@@ -128,7 +133,7 @@ void main()
     // grid ratio; 1.0 means no grid/scanline effect
     vec2 grid_ratio = vec2(1.0 - GRID_RATIO_X, 1.0 - GRID_RATIO_Y);
     // brightness of the grid lines; 1.0 means no grid/scanline effect
-    vec2 grid_alpha = vec2(1.0 - GRID_OPACITY_X, 1.0 - GRID_OPACITY_Y);
+    vec2 grid_alpha = vec2(pow(1.0 - GRID_OPACITY_X, GAMMA), pow(1.0 - GRID_OPACITY_Y, GAMMA));
 
     vec2 area_tl = mix(
         grid_ratio - fract(pixel_tl) + grid_alpha * (1.0 - grid_ratio),
@@ -145,6 +150,7 @@ void main()
     scanline_factor = mix(scanline_factor, grid_ratio / invscale, step(grid_ratio, fract(pixel_br)));
     scanline_factor = mix(scanline_factor, clamp((grid_ratio - fract(pixel_tl)) / invscale, 0.0, 1.0), step(texel_br, texel_tl));
     scanline_factor = grid_alpha + (vec2(1.0, 1.0) - grid_alpha) * scanline_factor;
+    scanline_factor = pow(scanline_factor, vec2(INV_GAMMA, INV_GAMMA));
 
     // smooth out the border and prevent garbage from out of bounds
     vec2 border_factor = clamp(pixel, 0.0, 1.0) * clamp(OutputSize - pixel, 0.0, 1.0);
